@@ -9,173 +9,176 @@ namespace WinUIUnitTests
     {
         public TestContext TestContext { get; set; }
 
-        [TestMethod]
-        public async Task GetManagerAlwaysSameInstance()
+        [UITestMethod]
+        public void GetManagerAlwaysSameInstance()
         {
-            await UITestHelper.RunWindowTest((window) =>
-            {
-                var manager1 = WindowManager.Get(window);
-                var manager2 = WindowManager.Get(window);
-                Assert.AreSame(manager1, manager2);
-            });
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            var manager1 = WindowManager.Get(window);
+            var manager2 = WindowManager.Get(window);
+            Assert.AreSame(manager1, manager2);
         }
 
-        [TestMethod]
-        public async Task GetAppWindow()
+        [UITestMethod]
+        public void GetAppWindow()
         {
-            await UITestHelper.RunWindowTest((window) =>
-            {
-                var manager = WindowManager.Get(window);
-                Assert.IsNotNull(manager.AppWindow);
-                Assert.AreSame(manager.AppWindow, window.AppWindow);
-            });
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            var manager = WindowManager.Get(window);
+            Assert.IsNotNull(manager.AppWindow);
+            Assert.AreSame(manager.AppWindow, window.AppWindow);
         }
 
-        [TestMethod]
+        [UITestMethod]
         public async Task SetWidth()
         {
-            await UITestHelper.RunWindowTest(async (window) =>
-            {
-                window.Content = new Grid();
-                var manager = WindowManager.Get(window);
-                manager.Width = 500;
-                await window.Content.LoadAsync();
-                Assert.AreEqual(500, window.AppWindow.Size.Width / window.Content.XamlRoot.RasterizationScale);
-            });
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            window.Content = new Grid();
+            var manager = WindowManager.Get(window);
+            manager.Width = 500;
+            await window.Content.LoadAsync();
+            Assert.AreEqual(500, window.AppWindow.Size.Width / window.Content.XamlRoot.RasterizationScale);
         }
 
-        [TestMethod]
+        [UITestMethod]
         public async Task SetHeight()
         {
-            await UITestHelper.RunWindowTest(async (window) =>
-            {
-                window.Content = new Grid();
-                var manager = WindowManager.Get(window);
-                manager.Height = 500;
-                await window.Content.LoadAsync();
-                Assert.AreEqual(500, window.AppWindow.Size.Height / window.Content.XamlRoot.RasterizationScale);
-            });
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            window.Content = new Grid();
+            var manager = WindowManager.Get(window);
+            manager.Height = 500;
+            await window.Content.LoadAsync();
+            Assert.AreEqual(500, window.AppWindow.Size.Height / window.Content.XamlRoot.RasterizationScale);
         }
 
-        [TestMethod]
+        [UITestMethod]
         public async Task SetMinWidth()
         {
-            await UITestHelper.RunWindowTest(async (window) =>
-            {
-                window.Content = new Grid();
-                var manager = WindowManager.Get(window);
-                manager.Width = 500;
-                await window.Content.LoadAsync();
-                manager.MinWidth = 600;
-                Assert.AreEqual(600, window.AppWindow.Size.Width / window.Content.XamlRoot.RasterizationScale);
-            });
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            window.Content = new Grid();
+            var manager = WindowManager.Get(window);
+            manager.Width = 500;
+            await window.Content.LoadAsync();
+            manager.MinWidth = 600;
+            Assert.AreEqual(600, window.AppWindow.Size.Width / window.Content.XamlRoot.RasterizationScale);
         }
 
-        [TestMethod]
+        [UITestMethod]
         public async Task SetMinHeight()
         {
-            await UITestHelper.RunWindowTest(async (window) =>
-            {
-                window.Content = new Grid();
-                var manager = WindowManager.Get(window);
-                manager.Height = 500;
-                await window.Content.LoadAsync();
-                manager.MinHeight = 600;
-                Assert.AreEqual(600, window.AppWindow.Size.Height / window.Content.XamlRoot.RasterizationScale);
-            });
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            window.Content = new Grid();
+            var manager = WindowManager.Get(window);
+            manager.Height = 500;
+            await window.Content.LoadAsync();
+            manager.MinHeight = 600;
+            Assert.AreEqual(600, window.AppWindow.Size.Height / window.Content.XamlRoot.RasterizationScale);
         }
 
-        [TestMethod]
-        public async Task SetMaxWidth() => 
-            await UITestHelper.RunWindowTest(async (window) =>
-            {
-                window.Content = new Grid();
-                var manager = WindowManager.Get(window);
-                manager.Width = 600;
-                manager.MaxWidth = 500;
-                await window.Content.LoadAsync();
-                Assert.AreEqual(500, window.AppWindow.Size.Width / window.Content.XamlRoot.RasterizationScale);
-            });
-
-        [TestMethod]
-        public async Task ResetMaxWidth() =>
-            await UITestHelper.RunWindowTest(async (window) =>
-            {
-                window.Content = new Grid();
-                var manager = WindowManager.Get(window);
-                manager.Width = 600;
-                manager.MaxWidth = 500;
-                await window.Content.LoadAsync();
-                Assert.AreEqual(500, window.AppWindow.Size.Width / window.Content.XamlRoot.RasterizationScale);
-                manager.MaxWidth = 0;
-                manager.Width = 600;
-                Assert.AreEqual(600, window.AppWindow.Size.Width / window.Content.XamlRoot.RasterizationScale);
-            });
-
-        [TestMethod]
-        public async Task SetMaxHeight() => await UITestHelper.RunWindowTest(async (window) =>
-            {
-                window.Content = new Grid();
-                var manager = WindowManager.Get(window);
-                manager.Height = 600;
-                manager.MaxHeight = 500;
-                await window.Content.LoadAsync();
-                Assert.AreEqual(500, window.AppWindow.Size.Height / window.Content.XamlRoot.RasterizationScale);
-            });
-
-
-        [TestMethod]
-        public async Task ResetMaxHeight() =>
-            await UITestHelper.RunWindowTest(async (window) =>
-            {
-                window.Content = new Grid();
-                var manager = WindowManager.Get(window);
-                manager.Height = 600;
-                manager.MaxHeight = 500;
-                await window.Content.LoadAsync();
-                Assert.AreEqual(500, window.AppWindow.Size.Height / window.Content.XamlRoot.RasterizationScale);
-                manager.MaxHeight = 0;
-                manager.Height = 600;
-                Assert.AreEqual(600, window.AppWindow.Size.Height / window.Content.XamlRoot.RasterizationScale);
-            });
-
-        [TestMethod]
-        [Timeout(5000)]
-        public async Task GetWindowState() => await UITestHelper.RunWindowTest(async (window) =>
-            {
-                window.Content = new Grid();
-                var manager = WindowManager.Get(window);
-                await window.Content.LoadAsync();
-                WindowState state = manager.WindowState;
-                manager.WindowStateChanged += (s, e) =>
-                {
-                    state = manager.WindowState;
-                };
-                Assert.AreEqual(WindowState.Normal, manager.WindowState);
-
-                ((OverlappedPresenter)window.AppWindow.Presenter).Maximize();
-                Assert.AreEqual(WindowState.Maximized, manager.WindowState);
-                Assert.AreEqual(WindowState.Maximized, state);
-
-                ((OverlappedPresenter)window.AppWindow.Presenter).Restore();
-                Assert.AreEqual(WindowState.Normal, manager.WindowState);
-                Assert.AreEqual(WindowState.Normal, state);
-
-                ((OverlappedPresenter)window.AppWindow.Presenter).Minimize();
-                Assert.AreEqual(WindowState.Minimized, manager.WindowState);
-                Assert.AreEqual(WindowState.Minimized, state);
-
-                ((OverlappedPresenter)window.AppWindow.Presenter).Restore();
-                Assert.AreEqual(WindowState.Normal, manager.WindowState);
-                Assert.AreEqual(WindowState.Normal, state);
-            });
-
-
-
-        [TestMethod]
-        [Timeout(5000)]
-        public async Task SetWindowState() => await UITestHelper.RunWindowTest(async (window) =>
+        [UITestMethod]
+        public async Task SetMaxWidth()
         {
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            window.Content = new Grid();
+            var manager = WindowManager.Get(window);
+            manager.Width = 600;
+            manager.MaxWidth = 500;
+            await window.Content.LoadAsync();
+            Assert.AreEqual(500, window.AppWindow.Size.Width / window.Content.XamlRoot.RasterizationScale);
+        }
+
+        [UITestMethod]
+        public async Task ResetMaxWidth()
+        {
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            window.Content = new Grid();
+            var manager = WindowManager.Get(window);
+            manager.Width = 600;
+            manager.MaxWidth = 500;
+            await window.Content.LoadAsync();
+            Assert.AreEqual(500, window.AppWindow.Size.Width / window.Content.XamlRoot.RasterizationScale);
+            manager.MaxWidth = 0;
+            manager.Width = 600;
+            Assert.AreEqual(600, window.AppWindow.Size.Width / window.Content.XamlRoot.RasterizationScale);
+        }
+
+        [UITestMethod]
+        public async Task SetMaxHeight()
+        {
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            window.Content = new Grid();
+            var manager = WindowManager.Get(window);
+            manager.Height = 600;
+            manager.MaxHeight = 500;
+            await window.Content.LoadAsync();
+            Assert.AreEqual(500, window.AppWindow.Size.Height / window.Content.XamlRoot.RasterizationScale);
+        }
+
+
+        [UITestMethod]
+        public async Task ResetMaxHeight()
+        {
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            window.Content = new Grid();
+            var manager = WindowManager.Get(window);
+            manager.Height = 600;
+            manager.MaxHeight = 500;
+            await window.Content.LoadAsync();
+            Assert.AreEqual(500, window.AppWindow.Size.Height / window.Content.XamlRoot.RasterizationScale);
+            manager.MaxHeight = 0;
+            manager.Height = 600;
+            Assert.AreEqual(600, window.AppWindow.Size.Height / window.Content.XamlRoot.RasterizationScale);
+        }
+
+        [UITestMethod]
+        [Timeout(5000)]
+        public async Task GetWindowState()
+        {
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            window.Content = new Grid();
+            var manager = WindowManager.Get(window);
+            await window.Content.LoadAsync();
+            WindowState state = manager.WindowState;
+            manager.WindowStateChanged += (s, e) =>
+            {
+                state = manager.WindowState;
+            };
+            Assert.AreEqual(WindowState.Normal, manager.WindowState);
+
+            ((OverlappedPresenter)window.AppWindow.Presenter).Maximize();
+            Assert.AreEqual(WindowState.Maximized, manager.WindowState);
+            Assert.AreEqual(WindowState.Maximized, state);
+
+            ((OverlappedPresenter)window.AppWindow.Presenter).Restore();
+            Assert.AreEqual(WindowState.Normal, manager.WindowState);
+            Assert.AreEqual(WindowState.Normal, state);
+
+            ((OverlappedPresenter)window.AppWindow.Presenter).Minimize();
+            Assert.AreEqual(WindowState.Minimized, manager.WindowState);
+            Assert.AreEqual(WindowState.Minimized, state);
+
+            ((OverlappedPresenter)window.AppWindow.Presenter).Restore();
+            Assert.AreEqual(WindowState.Normal, manager.WindowState);
+            Assert.AreEqual(WindowState.Normal, state);
+        }
+
+
+
+        [UITestMethod]
+        [Timeout(5000)]
+        public async Task SetWindowState()
+        {
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
             window.Content = new Grid();
             var manager = WindowManager.Get(window);
             await window.Content.LoadAsync();
@@ -201,12 +204,14 @@ namespace WinUIUnitTests
             manager.WindowState = WindowState.Normal;
             Assert.AreEqual(WindowState.Normal, state);
             Assert.AreEqual(OverlappedPresenterState.Restored, ((OverlappedPresenter)window.AppWindow.Presenter).State);
-        });
+        }
 
-        [TestMethod]
+        [UITestMethod]
         [Timeout(5000)]
-        public async Task PersistenceId() => await UITestHelper.RunWindowTest(async (window) =>
+        public async Task PersistenceId()
         {
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
             window.Content = new Grid();
             var manager = WindowManager.Get(window);
             manager.PersistenceId = "PersistenceId";
@@ -234,11 +239,13 @@ namespace WinUIUnitTests
             {
                 newWindow.Close();
             }
-        });
+        }
 
-        [TestMethod]
-        public async Task PersistenceIgnoresFullScreenBounds() => await UITestHelper.RunWindowTest(async (window) =>
+        [UITestMethod]
+        public async Task PersistenceIgnoresFullScreenBounds()
         {
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
             var previousStorage = WindowManager.PersistenceStorage;
             WindowManager.PersistenceStorage = new Dictionary<string, object>();
             try
@@ -277,11 +284,13 @@ namespace WinUIUnitTests
             {
                 WindowManager.PersistenceStorage = previousStorage;
             }
-        });
+        }
 
-        [TestMethod]
-        public async Task PersistenceRetainsMaximizedStateBeforeFullScreen() => await UITestHelper.RunWindowTest(async (window) =>
+        [UITestMethod]
+        public async Task PersistenceRetainsMaximizedStateBeforeFullScreen()
         {
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
             var previousStorage = WindowManager.PersistenceStorage;
             WindowManager.PersistenceStorage = new Dictionary<string, object>();
             try
@@ -322,7 +331,7 @@ namespace WinUIUnitTests
             {
                 WindowManager.PersistenceStorage = previousStorage;
             }
-        });
+        }
     }
 
 }

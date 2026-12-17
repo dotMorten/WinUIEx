@@ -257,7 +257,8 @@ public class TrayIcon : IDisposable
             cbSize = (uint)Marshal.SizeOf<NOTIFYICONIDENTIFIER>(),
             guidItem = TrayIconGuid.GetValueOrDefault(),
         };
-        return PInvoke.Shell_NotifyIconGetRect(ref icon, out location) == 0;
+        // The Shell can return S_FALSE for a registered icon.
+        return PInvoke.Shell_NotifyIconGetRect(ref icon, out location) >= 0;
     }
 
     private void ShowFlyout(FlyoutBase flyout)

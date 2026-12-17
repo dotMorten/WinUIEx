@@ -66,8 +66,8 @@ unsafe code, or additional permissions are necessary, report the blocker.
    required observation cannot be made, use `blocked`, never `reproduced` or
    `not_reproduced`. Record exact commands, exit codes, runtime observations,
    and any evidence files. Use bounded waits and terminate only processes you
-   started. Packaged WinUI tests run via vstest.console.exe and an .appxrecipe,
-   not dotnet test. Do not report execution that you did not perform.
+   started. Run packaged WinUIEx tests via MSBuild's InvokeTestingPlatform
+   target. Do not report execution that you did not perform.
    Prefer project-mode `winapp run . --detach --json` from the repro project
    directory (or pass the explicit .csproj) to build, deploy, and launch it.
    Capture the returned `ProcessId` and verify the app is alive and responsive;

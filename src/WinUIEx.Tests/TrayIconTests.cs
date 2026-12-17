@@ -16,260 +16,224 @@ namespace WinUIUnitTests
                 <circle cx=""64"" cy=""64"" r=""32"" fill=""#FFFFFF"" />
               </svg>";
 
-        [TestMethod]
-        public async Task GuidConstructors_RejectEmptyGuid()
+        [UITestMethod]
+        public void GuidConstructors_RejectEmptyGuid()
         {
-            await UITestHelper.RunUITest(_ =>
-            {
-                Assert.ThrowsException<ArgumentException>(() => new TrayIcon(Guid.Empty, new IconId(0), "test"));
-                Assert.ThrowsException<ArgumentException>(() => new TrayIcon(Guid.Empty, @"TestAssets\OKIcon.ico", "test"));
-                return Task.CompletedTask;
-            });
+            Assert.ThrowsExactly<ArgumentException>(() => new TrayIcon(Guid.Empty, new IconId(0), "test"));
+            Assert.ThrowsExactly<ArgumentException>(() => new TrayIcon(Guid.Empty, @"TestAssets\OKIcon.ico", "test"));
         }
 
-        [TestMethod]
-        public async Task RegistrationChanged_ReportsOnlyTransitionsIncludingDisposal()
+        [UITestMethod]
+        public void RegistrationChanged_ReportsOnlyTransitionsIncludingDisposal()
         {
-            await UITestHelper.RunUITest(_ =>
-            {
-                using var icon = new TrayIcon(42, new IconId(0), "test");
-                var changes = new System.Collections.Generic.List<(bool Visible, bool Registered)>();
-                icon.IsRegisteredChanged += (sender, args) => changes.Add((sender.IsVisible, sender.IsRegistered));
+            using var icon = new TrayIcon(42, new IconId(0), "test");
+            var changes = new System.Collections.Generic.List<(bool Visible, bool Registered)>();
+            icon.IsRegisteredChanged += (sender, args) => changes.Add((sender.IsVisible, sender.IsRegistered));
 
-                Assert.IsFalse(icon.IsRegistered);
-                icon.IsVisible = true;
-                icon.IsVisible = true;
-                icon.IsVisible = false;
-                icon.IsVisible = false;
-                icon.IsVisible = true;
-                icon.Dispose();
+            Assert.IsFalse(icon.IsRegistered);
+            icon.IsVisible = true;
+            icon.IsVisible = true;
+            icon.IsVisible = false;
+            icon.IsVisible = false;
+            icon.IsVisible = true;
+            icon.Dispose();
 
-                CollectionAssert.AreEqual(new[] { (true, true), (false, false), (true, true), (false, false) }, changes);
-                return Task.CompletedTask;
-            });
+            CollectionAssert.AreEqual(new[] { (true, true), (false, false), (true, true), (false, false) }, changes);
         }
 
-        [TestMethod]
-        public async Task FailedRegistration_PreservesVisibilityRequestAndAllowsRetry()
+        [UITestMethod]
+        public void FailedRegistration_PreservesVisibilityRequestAndAllowsRetry()
         {
-            await UITestHelper.RunUITest(_ =>
-            {
-                Guid guid = Guid.NewGuid();
-                using var owner = new TrayIcon(guid, new IconId(0), "owner");
-                using var other = new TrayIcon(guid, new IconId(0), "other");
-                int changes = 0;
-                other.IsRegisteredChanged += (sender, args) => changes++;
+            Guid guid = Guid.NewGuid();
+            using var owner = new TrayIcon(guid, new IconId(0), "owner");
+            using var other = new TrayIcon(guid, new IconId(0), "other");
+            int changes = 0;
+            other.IsRegisteredChanged += (sender, args) => changes++;
 
-                owner.IsVisible = true;
-                Assert.IsTrue(owner.IsRegistered);
-                other.IsVisible = true;
-                SendTaskbarCreated(other);
-                Assert.IsTrue(other.IsVisible);
-                Assert.IsFalse(other.IsRegistered);
-                Assert.AreEqual(0, changes);
-                Assert.AreEqual(0, GetIconRectResult(guid));
+            owner.IsVisible = true;
+            Assert.IsTrue(owner.IsRegistered);
+            other.IsVisible = true;
+            SendTaskbarCreated(other);
+            Assert.IsTrue(other.IsVisible);
+            Assert.IsFalse(other.IsRegistered);
+            Assert.AreEqual(0, changes);
+            Assert.IsTrue(ShellFindsIcon(guid));
 
-                owner.IsVisible = false;
-                other.IsVisible = true;
-                Assert.IsTrue(other.IsRegistered);
-                Assert.AreEqual(1, changes);
-                return Task.CompletedTask;
-            });
+            owner.IsVisible = false;
+            other.IsVisible = true;
+            Assert.IsTrue(other.IsRegistered);
+            Assert.AreEqual(1, changes);
         }
 
-        [TestMethod]
-        public async Task TaskbarCreated_DoesNotAdoptGuidClaimedOnNewTaskbar()
+        [UITestMethod]
+        public void TaskbarCreated_DoesNotAdoptGuidClaimedOnNewTaskbar()
         {
-            await UITestHelper.RunUITest(_ =>
-            {
-                Guid guid = Guid.NewGuid();
-                using var original = new TrayIcon(guid, new IconId(0), "original");
-                using var replacement = new TrayIcon(guid, new IconId(0), "replacement");
-                original.IsVisible = true;
-                Assert.IsTrue(original.IsRegistered);
-                SimulateShellRemoval(original);
-                typeof(TrayIcon).GetField("_registeredTaskbar", BindingFlags.Instance | BindingFlags.NonPublic)
-                    .SetValue(original, null);
-                replacement.IsVisible = true;
-                Assert.IsTrue(replacement.IsRegistered);
+            Guid guid = Guid.NewGuid();
+            using var original = new TrayIcon(guid, new IconId(0), "original");
+            using var replacement = new TrayIcon(guid, new IconId(0), "replacement");
+            original.IsVisible = true;
+            Assert.IsTrue(original.IsRegistered);
+            SimulateShellRemoval(original);
+            typeof(TrayIcon).GetField("_registeredTaskbar", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(original, null);
+            replacement.IsVisible = true;
+            Assert.IsTrue(replacement.IsRegistered);
 
-                int changes = 0;
-                original.IsRegisteredChanged += (sender, args) => changes++;
-                SendTaskbarCreated(original);
-                Assert.IsTrue(original.IsVisible);
-                Assert.IsFalse(original.IsRegistered);
-                Assert.AreEqual(1, changes);
-                original.Dispose();
-                Assert.AreEqual(0, GetIconRectResult(guid));
-                return Task.CompletedTask;
-            });
+            int changes = 0;
+            original.IsRegisteredChanged += (sender, args) => changes++;
+            SendTaskbarCreated(original);
+            Assert.IsTrue(original.IsVisible);
+            Assert.IsFalse(original.IsRegistered);
+            Assert.AreEqual(1, changes);
+            original.Dispose();
+            Assert.IsTrue(ShellFindsIcon(guid));
         }
 
-        [TestMethod]
+        [UITestMethod]
         [DataRow(true, true)]
         [DataRow(true, false)]
         [DataRow(false, true)]
         [DataRow(false, false)]
-        public async Task TaskbarCreated_PreservesOrRestoresRegistration(bool useGuid, bool removeFirst)
+        public void TaskbarCreated_PreservesOrRestoresRegistration(bool useGuid, bool removeFirst)
         {
-            await UITestHelper.RunUITest(_ =>
+            Guid guid = useGuid ? Guid.NewGuid() : Guid.Empty;
+            using var icon = useGuid ? new TrayIcon(guid, new IconId(0), "test") : new TrayIcon(42, new IconId(0), "test");
+            nint handle = GetIconWindowHandle(icon);
+            icon.IsVisible = true;
+            Assert.IsTrue(icon.IsRegistered);
+            int changes = 0;
+            icon.IsRegisteredChanged += (sender, args) => changes++;
+
+            if (removeFirst)
             {
-                Guid guid = useGuid ? Guid.NewGuid() : Guid.Empty;
-                using var icon = useGuid ? new TrayIcon(guid, new IconId(0), "test") : new TrayIcon(42, new IconId(0), "test");
-                nint handle = GetIconWindowHandle(icon);
-                icon.IsVisible = true;
-                Assert.IsTrue(icon.IsRegistered);
-                int changes = 0;
-                icon.IsRegisteredChanged += (sender, args) => changes++;
+                SimulateShellRemoval(icon);
+                Assert.IsFalse(ShellFindsIcon(guid, handle, icon.TrayIconId));
+            }
+            SendTaskbarCreated(icon);
+            SendTaskbarCreated(icon);
+            Assert.IsTrue(icon.IsRegistered);
+            Assert.AreEqual(0, changes);
+            Assert.IsTrue(ShellFindsIcon(guid, handle, icon.TrayIconId));
 
-                if (removeFirst)
-                {
-                    SimulateShellRemoval(icon);
-                    Assert.AreNotEqual(0, GetIconRectResult(guid, handle, icon.TrayIconId));
-                }
-                SendTaskbarCreated(icon);
-                SendTaskbarCreated(icon);
-                Assert.IsTrue(icon.IsRegistered);
-                Assert.AreEqual(0, changes);
-                Assert.AreEqual(0, GetIconRectResult(guid, handle, icon.TrayIconId));
-
-                icon.Dispose();
-                Assert.AreEqual(1, changes);
-                Assert.AreNotEqual(0, GetIconRectResult(guid, handle, icon.TrayIconId));
-                return Task.CompletedTask;
-            });
+            icon.Dispose();
+            Assert.AreEqual(1, changes);
+            Assert.IsFalse(ShellFindsIcon(guid, handle, icon.TrayIconId));
         }
 
-        [TestMethod]
-        public async Task GuidIcons_KeepDistinctIdentitiesAcrossUpdatesAndVisibilityChanges()
+        [UITestMethod]
+        public void GuidIcons_KeepDistinctIdentitiesAcrossUpdatesAndVisibilityChanges()
         {
-            await UITestHelper.RunUITest(_ =>
-            {
-                Guid firstGuid = Guid.NewGuid();
-                Guid secondGuid = Guid.NewGuid();
-                using var first = new TrayIcon(firstGuid, @"TestAssets\OKIcon.ico", "first");
-                using var second = new TrayIcon(secondGuid, new IconId(0), "second");
-                first.IsVisible = true;
-                second.IsVisible = true;
-                Assert.AreEqual(0, GetIconRectResult(firstGuid));
-                Assert.AreEqual(0, GetIconRectResult(secondGuid));
+            Guid firstGuid = Guid.NewGuid();
+            Guid secondGuid = Guid.NewGuid();
+            using var first = new TrayIcon(firstGuid, @"TestAssets\OKIcon.ico", "first");
+            using var second = new TrayIcon(secondGuid, new IconId(0), "second");
+            first.IsVisible = true;
+            second.IsVisible = true;
+            Assert.IsTrue(ShellFindsIcon(firstGuid));
+            Assert.IsTrue(ShellFindsIcon(secondGuid));
 
-                first.Tooltip = "updated";
-                first.SetIcon(@"TestAssets\InfoIcon.svg");
-                Assert.AreEqual(0, GetIconRectResult(firstGuid));
-                first.IsVisible = false;
-                Assert.AreNotEqual(0, GetIconRectResult(firstGuid));
-                Assert.AreEqual(0, GetIconRectResult(secondGuid));
+            first.Tooltip = "updated";
+            first.SetIcon(@"TestAssets\InfoIcon.svg");
+            Assert.IsTrue(ShellFindsIcon(firstGuid));
+            first.IsVisible = false;
+            Assert.IsFalse(ShellFindsIcon(firstGuid));
+            Assert.IsTrue(ShellFindsIcon(secondGuid));
 
-                first.IsVisible = true;
-                Assert.AreEqual(0, GetIconRectResult(firstGuid));
-                first.Dispose();
-                Assert.AreNotEqual(0, GetIconRectResult(firstGuid));
-                Assert.AreEqual(0, GetIconRectResult(secondGuid));
-                return Task.CompletedTask;
-            });
+            first.IsVisible = true;
+            Assert.IsTrue(ShellFindsIcon(firstGuid));
+            first.Dispose();
+            Assert.IsFalse(ShellFindsIcon(firstGuid));
+            Assert.IsTrue(ShellFindsIcon(secondGuid));
         }
 
-        [TestMethod]
+        [UITestMethod]
         [DataRow(0x0400)] // NIN_SELECT
         [DataRow(0x0401)] // NIN_KEYSELECT
-        public async Task SelectionCallback_RaisesSelectedOnce(int notification)
+        public void SelectionCallback_RaisesSelectedOnce(int notification)
         {
-            await UITestHelper.RunUITest(_ =>
-            {
-                using var icon = new TrayIcon(42, new IconId(0), "test");
-                int selections = 0;
-                icon.Selected += (sender, args) => selections++;
+            using var icon = new TrayIcon(42, new IconId(0), "test");
+            int selections = 0;
+            icon.Selected += (sender, args) => selections++;
 
-                SendMessage(GetIconWindowHandle(icon), 0x8765, 0, (nint)((icon.TrayIconId << 16) | (uint)notification));
-                Assert.AreEqual(1, selections);
-                return Task.CompletedTask;
-            });
+            SendMessage(GetIconWindowHandle(icon), 0x8765, 0, (nint)((icon.TrayIconId << 16) | (uint)notification));
+            Assert.AreEqual(1, selections);
         }
 
-        [TestMethod]
+        [UITestMethod]
         public async Task GuidIcon_ContextMenuCallbackLocatesFlyoutByGuid()
         {
-            await UITestHelper.RunUITest(async _ =>
+            using var icon = new TrayIcon(Guid.NewGuid(), new IconId(0), "test");
+            var window = (Window)typeof(TrayIcon).GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(icon);
+            window.Activate();
+            await window.Content.LoadAsync();
+            window.Hide();
+            var flyout = new Microsoft.UI.Xaml.Controls.Flyout
             {
-                using var icon = new TrayIcon(Guid.NewGuid(), new IconId(0), "test");
-                var window = (Window)typeof(TrayIcon).GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(icon);
-                window.Activate();
-                await window.Content.LoadAsync();
-                window.Hide();
-                var flyout = new Microsoft.UI.Xaml.Controls.Flyout
-                {
-                    Content = new Microsoft.UI.Xaml.Controls.TextBlock { Text = "test" }
-                };
-                bool callbackReceived = false;
-                icon.ContextMenu += (sender, args) =>
-                {
-                    callbackReceived = true;
-                    args.Flyout = flyout;
-                };
+                Content = new Microsoft.UI.Xaml.Controls.TextBlock { Text = "test" }
+            };
+            bool callbackReceived = false;
+            icon.ContextMenu += (sender, args) =>
+            {
+                callbackReceived = true;
+                args.Flyout = flyout;
+            };
+            icon.IsVisible = true;
+            // Version-4 callbacks encode the numeric ID in HIWORD(lParam), even for GUID icons.
+            SendMessage(GetIconWindowHandle(icon), 0x8765, 0, (nint)((icon.TrayIconId << 16) | 0x007B));
+            Assert.IsTrue(callbackReceived);
+            Assert.AreSame(flyout, typeof(TrayIcon).GetField("_currentFlyout", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(icon));
+            icon.CloseFlyout();
+        }
+
+        [UITestMethod]
+        public void NumericConstructors_PreserveLegacyIdentity()
+        {
+            using var first = new TrayIcon(42, new IconId(0), "first");
+            using var second = new TrayIcon(43, @"TestAssets\OKIcon.ico", "second");
+            foreach (var icon in new[] { first, second })
+            {
+                Assert.IsNull(icon.TrayIconGuid);
                 icon.IsVisible = true;
-                // Version-4 callbacks encode the numeric ID in HIWORD(lParam), even for GUID icons.
-                SendMessage(GetIconWindowHandle(icon), 0x8765, 0, (nint)((icon.TrayIconId << 16) | 0x007B));
-                Assert.IsTrue(callbackReceived);
-                Assert.AreSame(flyout, typeof(TrayIcon).GetField("_currentFlyout", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(icon));
-                icon.CloseFlyout();
-            });
+                Assert.IsTrue(ShellFindsIcon(Guid.Empty, GetIconWindowHandle(icon), icon.TrayIconId));
+                icon.IsVisible = false;
+                Assert.IsFalse(ShellFindsIcon(Guid.Empty, GetIconWindowHandle(icon), icon.TrayIconId));
+            }
         }
 
-        [TestMethod]
-        public async Task NumericConstructors_PreserveLegacyIdentity()
+        [UITestMethod]
+        public void WindowTrayIcons_UseIndependentNumericIdentities()
         {
-            await UITestHelper.RunUITest(_ =>
+            using var scope = new TestWindow<Window>();
+            var window = scope.Window;
+            var manager = WindowManager.Get(window);
+            var secondWindow = new Window();
+            var second = WindowManager.Get(secondWindow);
+            try
             {
-                using var first = new TrayIcon(42, new IconId(0), "first");
-                using var second = new TrayIcon(43, @"TestAssets\OKIcon.ico", "second");
-                foreach (var icon in new[] { first, second })
-                {
-                    Assert.IsNull(icon.TrayIconGuid);
-                    icon.IsVisible = true;
-                    Assert.AreEqual(0, GetIconRectResult(Guid.Empty, GetIconWindowHandle(icon), icon.TrayIconId));
-                    icon.IsVisible = false;
-                    Assert.AreNotEqual(0, GetIconRectResult(Guid.Empty, GetIconWindowHandle(icon), icon.TrayIconId));
-                }
-                return Task.CompletedTask;
-            });
+                manager.IsVisibleInTray = true;
+                var first = GetWindowIcon(manager);
+                Assert.IsNull(first.TrayIconGuid);
+                second.IsVisibleInTray = true;
+                var other = GetWindowIcon(second);
+                Assert.IsNull(other.TrayIconGuid);
+                Assert.IsTrue(ShellFindsIcon(Guid.Empty, GetIconWindowHandle(other), other.TrayIconId));
+                second.IsVisibleInTray = false;
+                Assert.IsTrue(ShellFindsIcon(Guid.Empty, GetIconWindowHandle(first), first.TrayIconId));
+            }
+            finally
+            {
+                secondWindow.Close();
+                manager.IsVisibleInTray = false;
+            }
         }
 
-        [TestMethod]
-        public async Task WindowTrayIcons_UseIndependentNumericIdentities()
-        {
-            await UITestHelper.RunWindowTest(window =>
-            {
-                var manager = WindowManager.Get(window);
-                var secondWindow = new Window();
-                var second = WindowManager.Get(secondWindow);
-                try
-                {
-                    manager.IsVisibleInTray = true;
-                    var first = GetWindowIcon(manager);
-                    Assert.IsNull(first.TrayIconGuid);
-                    second.IsVisibleInTray = true;
-                    var other = GetWindowIcon(second);
-                    Assert.IsNull(other.TrayIconGuid);
-                    Assert.AreEqual(0, GetIconRectResult(Guid.Empty, GetIconWindowHandle(other), other.TrayIconId));
-                    second.IsVisibleInTray = false;
-                    Assert.AreEqual(0, GetIconRectResult(Guid.Empty, GetIconWindowHandle(first), first.TrayIconId));
-                }
-                finally
-                {
-                    secondWindow.Close();
-                    manager.IsVisibleInTray = false;
-                }
-            });
-        }
-
-        [TestMethod]
-        public async Task SetIcon_LoadsIcoFile()
+        [UITestMethod]
+        public void SetIcon_LoadsIcoFile()
         {
             string iconPath = CreateTempIco(".ico");
             try
             {
-                await RunSetIconTest(iconPath);
+                RunSetIconTest(iconPath);
             }
             finally
             {
@@ -277,13 +241,13 @@ namespace WinUIUnitTests
             }
         }
 
-        [TestMethod]
-        public async Task SetIcon_LoadsSvgFile()
+        [UITestMethod]
+        public void SetIcon_LoadsSvgFile()
         {
             string iconPath = CreateTempSvg(".svg");
             try
             {
-                await RunSetIconTest(iconPath);
+                RunSetIconTest(iconPath);
             }
             finally
             {
@@ -291,25 +255,25 @@ namespace WinUIUnitTests
             }
         }
 
-        [TestMethod]
-        public async Task SetIcon_LoadsRelativeIcoFile()
+        [UITestMethod]
+        public void SetIcon_LoadsRelativeIcoFile()
         {
-            await RunSetIconTest(@"TestAssets\OKIcon.ico");
+            RunSetIconTest(@"TestAssets\OKIcon.ico");
         }
 
-        [TestMethod]
-        public async Task SetIcon_LoadsRelativeSvgFile()
+        [UITestMethod]
+        public void SetIcon_LoadsRelativeSvgFile()
         {
-            await RunSetIconTest(@"TestAssets\InfoIcon.svg");
+            RunSetIconTest(@"TestAssets\InfoIcon.svg");
         }
 
-        [TestMethod]
-        public async Task SetIcon_DetectsIcoFileFromHeaderWhenExtensionIsUnknown()
+        [UITestMethod]
+        public void SetIcon_DetectsIcoFileFromHeaderWhenExtensionIsUnknown()
         {
             string iconPath = CreateTempIco(".bin");
             try
             {
-                await RunSetIconTest(iconPath);
+                RunSetIconTest(iconPath);
             }
             finally
             {
@@ -317,13 +281,13 @@ namespace WinUIUnitTests
             }
         }
 
-        [TestMethod]
-        public async Task SetIcon_DetectsSvgFileFromContentWhenExtensionIsUnknown()
+        [UITestMethod]
+        public void SetIcon_DetectsSvgFileFromContentWhenExtensionIsUnknown()
         {
             string iconPath = CreateTempSvg(".bin");
             try
             {
-                await RunSetIconTest(iconPath);
+                RunSetIconTest(iconPath);
             }
             finally
             {
@@ -331,16 +295,12 @@ namespace WinUIUnitTests
             }
         }
 
-        private static async Task RunSetIconTest(string iconPath)
+        private static void RunSetIconTest(string iconPath)
         {
-            await UITestHelper.RunUITest(_ =>
-            {
-                using var trayIcon = new WinUIEx.TrayIcon(Guid.NewGuid(), new IconId(0), "test");
-                trayIcon.SetIcon(iconPath);
-                trayIcon.IsVisible = true;
-                trayIcon.IsVisible = false;
-                return Task.CompletedTask;
-            });
+            using var trayIcon = new WinUIEx.TrayIcon(Guid.NewGuid(), new IconId(0), "test");
+            trayIcon.SetIcon(iconPath);
+            trayIcon.IsVisible = true;
+            trayIcon.IsVisible = false;
         }
 
         private static TrayIcon GetWindowIcon(WindowManager manager) =>
@@ -363,7 +323,7 @@ namespace WinUIUnitTests
         private static nint GetIconWindowHandle(TrayIcon icon) =>
             (nint)typeof(TrayIcon).GetField("_windowHandle", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(icon);
 
-        private static int GetIconRectResult(Guid guid, nint windowHandle = 0, uint iconId = 0)
+        private static bool ShellFindsIcon(Guid guid, nint windowHandle = 0, uint iconId = 0)
         {
             var identifier = new NotifyIconIdentifier
             {
@@ -372,7 +332,7 @@ namespace WinUIUnitTests
                 IconId = iconId,
                 Guid = guid
             };
-            return Shell_NotifyIconGetRect(ref identifier, out _);
+            return Shell_NotifyIconGetRect(ref identifier, out _) >= 0;
         }
 
         [StructLayout(LayoutKind.Sequential)]

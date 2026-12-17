@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
-using Microsoft.UI.Xaml.Shapes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Windows.AppLifecycle;
 using System;
@@ -35,6 +34,8 @@ namespace WinUIUnitTests
         /// </summary>
         public App()
         {
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), "WinUIEx-MTP-check.log"), $"Start {Environment.ProcessPath} {System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported}\n");
+            UnhandledException += (_, e) => File.AppendAllText(Path.Combine(Path.GetTempPath(), "WinUIEx-MTP-check.log"), e.Exception.ToString());
             var currentInstance = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent();
             var activationArgs = currentInstance.GetActivatedEventArgs();
             if (TryCompleteOAuthAuthorization(activationArgs))
@@ -128,7 +129,7 @@ namespace WinUIUnitTests
         /// will be used such as when the application is launched to open a specific file.
         /// </summary>
         /// <param name="args">Details about the launch request and process.</param>
-        protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+        protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
         {
             if (oauthWorkerOptions is not null)
             {
@@ -138,8 +139,23 @@ namespace WinUIUnitTests
 
             m_window = new WindowEx();
             m_window.Activate();
-            Microsoft.VisualStudio.TestPlatform.TestExecutor.UnitTestClient.CreateDefaultUI();
-            Microsoft.VisualStudio.TestPlatform.TestExecutor.UnitTestClient.Run(Environment.CommandLine);
+            UITestMethodAttribute.DispatcherQueue = m_window.DispatcherQueue;
+            try
+            {
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "WinUIEx-MTP-check.log"), "Running\n");
+                Environment.ExitCode = await MicrosoftTestingPlatformApplication.RunAsync(Environment.GetCommandLineArgs()[1..]);
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "WinUIEx-MTP-check.log"), $"Finished {Environment.ExitCode}\n");
+            }
+            catch (Exception ex)
+            {
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), "WinUIEx-MTP-check.log"), ex.ToString());
+                throw;
+            }
+            finally
+            {
+                m_window.Close();
+                Exit();
+            }
         }
 
         private static async void RunOAuthWorker(OAuthWorkerOptions options)

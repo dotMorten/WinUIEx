@@ -6,28 +6,45 @@
     <RootNamespace>WinUIUnitTests</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x86;x64;arm64</Platforms>
-    <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
-    <PublishProfile>win10-$(Platform).pubxml</PublishProfile>
+    <Platform Condition="('$(Platform)' == '' or '$(Platform)' == 'AnyCPU') and '$(RuntimeIdentifier)' != ''">$([System.String]::Copy('$(RuntimeIdentifier)').Replace('win-', ''))</Platform>
+    <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)</Platform>
+    <PlatformTarget>$(Platform)</PlatformTarget>
+    <RuntimeIdentifier>win-$([System.String]::Copy('$(Platform)').ToLowerInvariant())</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
-    <EnablePreviewMsixTooling>true</EnablePreviewMsixTooling>
-    <LangVersion>10</LangVersion>
+    <WinUIDSKReferences>false</WinUIDSKReferences>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
     <WindowsSdkPackageVersion>10.0.22621.38</WindowsSdkPackageVersion>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(NativeAotTests)' == 'true'">
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(NativeAotTests)' == 'true'">
+    <PackageReference Include="MSTest.SourceGeneration" Version="4.5.2" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="StageNativeTestApp" AfterTargets="Publish" Condition="'$(NativeAotTests)' == 'true'">
+    <!-- MTP needs the generated package manifest beside the native executable, not the JIT apphost. -->
+    <Copy SourceFiles="$(TargetDir)AppxManifest.xml" DestinationFolder="$(PublishDir)" />
+  </Target>
+
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+    <GenerateProgramFile>false</GenerateProgramFile>
+    <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
+    <GenerateTestingPlatformApplicationHelper>true</GenerateTestingPlatformApplicationHelper>
+    <TestingPlatformCaptureOutput>false</TestingPlatformCaptureOutput>
+    <TestingPlatformShowTestsFailure>true</TestingPlatformShowTestsFailure>
   </PropertyGroup>
 
   <ItemGroup>
-      <ProjectCapability Include="TestContainer" />
-      <PackageReference Include="MSTest.TestAdapter">
-          <Version>3.2.1</Version>
-      </PackageReference>
-      <PackageReference Include="MSTest.TestFramework" Version="3.2.1" />
-      <PackageReference Include="Microsoft.TestPlatform.TestHost">
-          <Version>17.8.0</Version>
-          <ExcludeAssets>build</ExcludeAssets>
-      </PackageReference>
+    <ProjectCapability Include="TestContainer" />
+    <PackageReference Include="MSTest" Version="4.5.2" />
+    <PackageReference Include="Microsoft.Testing.Extensions.PackagedApp.MSBuild" Version="2.5.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" Version="0.8.0" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,8 +55,8 @@
     <Content Include="Assets\Square44x44Logo.targetsize-24_altform-unplated.png" />
     <Content Include="Assets\StoreLogo.png" />
     <Content Include="Assets\Wide310x150Logo.scale-200.png" />
-    <Content Include="TestAssets\InfoIcon.svg" />
-    <Content Include="..\WinUIExSample\Images\OKIcon.ico" Link="TestAssets\OKIcon.ico" />
+    <Content Include="TestAssets\InfoIcon.svg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\WinUIExSample\Images\OKIcon.ico" Link="TestAssets\OKIcon.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Import Project="..\Dependencies.targets" Condition="'$(WinAppSDKVersion)'==''" />
@@ -52,7 +69,7 @@
   <!-- Defining the "Msix" ProjectCapability here allows the Single-project MSIX Packaging
        Tools extension to be activated for this project even if the Windows App SDK Nuget
        package has not yet been restored -->
-  <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnablePreviewMsixTooling)'=='true'">
+  <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
     <ProjectCapability Include="Msix" />
   </ItemGroup>
   <ItemGroup>

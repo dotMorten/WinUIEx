@@ -12,33 +12,27 @@ msbuild /restore /t:Build,Pack src\WinUIEx\WinUIEx.csproj /p:Configuration=Relea
 
 ### WinUI UI tests
 
-`src\WinUIEx.Tests` is a packaged WinUI test app, not a plain test library. **Do not use `dotnet test` for this project**; run the generated `.appxrecipe` with `vstest.console.exe`.
+`src\WinUIEx.Tests` is a packaged WinUI app. Run it through Microsoft.Testing.Platform's packaged app controller.
 
-Build the packaged test app first:
+Build and run the full UI test suite:
 
 ```powershell
-msbuild /restore /t:Build src\WinUIEx.Tests\WinUIEx.Tests.csproj /p:Platform=x64 /p:Configuration=Release
+msbuild /restore /t:Build,InvokeTestingPlatform src\WinUIEx.Tests\WinUIEx.Tests.csproj /p:Platform=x64 /p:Configuration=Release '/p:TestingPlatformCommandLineArguments=--timeout 2m'
 ```
+
+Run a single UI test after building:
+
+```powershell
+msbuild /t:InvokeTestingPlatform src\WinUIEx.Tests\WinUIEx.Tests.csproj /p:Platform=x64 /p:Configuration=Release '/p:TestingPlatformCommandLineArguments=--filter FullyQualifiedName~WinUIUnitTests.WindowManagerTests.SetWidth'
+```
+
+### Analyzer tests
 
 If `vstest.console.exe` is not already on `PATH`, locate it first:
 
 ```powershell
 & "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.PackageGroup.TestTools.Core -find "Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe"
 ```
-
-Run the full UI test suite:
-
-```powershell
-vstest.console.exe src\WinUIEx.Tests\bin\x64\Release\net8.0-windows10.0.19041.0\WinUIEx.Tests.build.appxrecipe --logger:"console;verbosity=normal" /InIsolation
-```
-
-Run a single UI test:
-
-```powershell
-vstest.console.exe src\WinUIEx.Tests\bin\x64\Release\net8.0-windows10.0.19041.0\WinUIEx.Tests.build.appxrecipe --logger:"console;verbosity=normal" /InIsolation /Tests:WinUIUnitTests.WindowManagerTests.SetWidth
-```
-
-### Analyzer tests
 
 Build the analyzer test project:
 
@@ -75,7 +69,7 @@ There is no separate lint command in the repo. Treat compiler/analyzer output as
   - `WindowManager.TrayIcon.cs` for tray icon behavior.
   It depends on `Messaging\WindowMessageMonitor`, which subclasses the native window procedure and drives message-based features such as min/max constraints, DPI restore behavior, state changes, and tray icon updates.
 - `NumberBox<T>` is a multi-file custom control. Template behavior lives in `NumberBox.cs`, dependency properties in `NumberBox.Properties.cs`, parsing in `NumberBoxParser.cs`, and accessibility support in `NumberBoxAutomationPeer.cs`. Changes to value/text behavior usually span more than one of those files.
-- `src\WinUIEx.Tests` is not a plain unit-test library; it is a packaged WinUI test app. `App.xaml.cs` boots a `WindowEx`, then hands control to `Microsoft.VisualStudio.TestPlatform.TestExecutor.UnitTestClient`. Most tests use `UITestHelper` to enqueue work onto the app window's `DispatcherQueue`.
+- `src\WinUIEx.Tests` is a packaged WinUI test app. `App.xaml.cs` sets `UITestMethodAttribute.DispatcherQueue` and runs `MicrosoftTestingPlatformApplication.RunAsync`. Tests share a single UI dispatcher and run serially.
 - `src\WinUIEx.Analyzers` contains the Roslyn analyzers, code fixes, and verifier-based MSTest suite. Public analyzer behavior is documented in `docs\rules`.
 - `src\WinUIExSample` and `src\WinUIExMauiSample` are the best usage references for startup-sensitive features such as `WebAuthenticator`, splash screens, persistence, tray support, and MAUI integration.
 
@@ -87,5 +81,5 @@ There is no separate lint command in the repo. Treat compiler/analyzer output as
 - When a change adds a user-visible library feature or fixes a shipped library bug since the last release, add a matching bullet to `PackageReleaseNotes` in `src\WinUIEx\WinUIEx.csproj`.
 - For startup OAuth changes, keep the current activation pattern intact: `WebAuthenticator.CheckOAuthRedirectionActivation(...)` must run before normal app initialization in the WinUI and MAUI sample entry points.
 - For persistence changes, remember that `PersistenceId` must be set before first activation. Unpackaged apps must also provide `WindowManager.PersistenceStorage`; the sample app shows the expected pattern.
-- WinUI UI tests should continue to use `UITestHelper` and dispatcher-queued execution instead of manipulating windows directly from the test thread.
+- Use `[UITestMethod]` for synchronous or async tests that need the WinUI thread. Use `TestWindow<T>` for an activated window that closes on disposal. Keep non-UI tests on `[TestMethod]`.
 - Feature documentation lives under `docs\concepts`. When changing public behavior of core features like `WindowManager`, `WindowEx`, `WebAuthenticator`, tray support, or `NumberBox`, check whether the matching concept doc should be updated too.

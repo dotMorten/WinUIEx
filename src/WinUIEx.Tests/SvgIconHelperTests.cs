@@ -85,19 +85,11 @@ namespace WinUIUnitTests
 
         private static nint CreateIconFromSvg(string path, uint width, uint height)
         {
-            Type helperType = typeof(WinUIEx.TrayIcon).Assembly.GetType("WinUIEx.SvgIconHelper", throwOnError: true)!;
+            Type helperType = Type.GetType("WinUIEx.SvgIconHelper, WinUIEx", throwOnError: true)!;
             MethodInfo method = helperType.GetMethod("CreateIconFromSvg", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
             object handle = method.Invoke(null, new object[] { path, width, height })!;
-            Type handleType = handle.GetType();
-            FieldInfo valueField = handleType.GetField("Value", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            if (valueField is not null)
-                return (nint)valueField.GetValue(handle)!;
-
-            PropertyInfo valueProperty = handleType.GetProperty("Value", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-            if (valueProperty is not null)
-                return (nint)valueProperty.GetValue(handle)!;
-
-            throw new InvalidOperationException($"Could not extract handle value from {handleType.FullName}.");
+            Type handleType = Type.GetType("Windows.Win32.UI.WindowsAndMessaging.HICON, WinUIEx", throwOnError: true)!;
+            return (nint)handleType.GetField("Value")!.GetValue(handle)!;
         }
 
         private static uint[] RenderIconPixels(nint hIcon, int width, int height)

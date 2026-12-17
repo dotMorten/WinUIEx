@@ -28,6 +28,7 @@ public class TrayIcon : IDisposable
     const uint NIM_MODIFY = 0x00000001;
     const uint NIM_DELETE = 0x00000002;
     const uint NIM_SETVERSION = 0x00000004;
+    private const uint NIF_GUID = 0x00000020;
 
     private const uint TrayIconCallbackId = 0x8765;
 
@@ -51,7 +52,22 @@ public class TrayIcon : IDisposable
     /// <param name="trayiconId">A unique identifier for the tray icon.</param>
     /// <param name="iconId">The identifier of the icon to display in the system tray. Determines the visual appearance of the tray icon.</param>
     /// <param name="tooltip">The tooltip text to display when the user hovers over the tray icon. Maximum length: 128 characters.</param>
-    public TrayIcon(uint trayiconId, IconId iconId, string tooltip) : this(trayiconId, tooltip)
+    public TrayIcon(uint trayiconId, IconId iconId, string tooltip) : this(trayiconId, iconId, tooltip, null)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TrayIcon"/> class with a stable GUID, icon, and tooltip text.
+    /// </summary>
+    /// <param name="trayIconGuid">A non-empty GUID unique to this icon, reused across application launches and updates.</param>
+    /// <param name="iconId">The identifier of the icon to display in the system tray.</param>
+    /// <param name="tooltip">The tooltip text to display when the user hovers over the tray icon. Maximum length: 128 characters.</param>
+    /// <exception cref="ArgumentException"><paramref name="trayIconGuid"/> is empty.</exception>
+    public TrayIcon(Guid trayIconGuid, IconId iconId, string tooltip) : this(0, iconId, tooltip, trayIconGuid)
+    {
+    }
+
+    private TrayIcon(uint trayiconId, IconId iconId, string tooltip, Guid? trayIconGuid) : this(trayiconId, tooltip, trayIconGuid)
     {
         currentIcon = iconId;
     }
@@ -62,14 +78,30 @@ public class TrayIcon : IDisposable
     /// <param name="trayiconId">A unique identifier for the tray icon.</param>
     /// <param name="iconPath">The file path to the icon image to display in the system tray. Supports .ico and .svg files.</param>
     /// <param name="tooltip">The tooltip text to display when the user hovers over the tray icon. Maximum length: 128 characters.</param>
-    public TrayIcon(uint trayiconId, string iconPath, string tooltip) : this(trayiconId, tooltip)
+    public TrayIcon(uint trayiconId, string iconPath, string tooltip) : this(trayiconId, tooltip, (Guid?)null)
     {
         SetIcon(iconPath);
     }
 
-    private TrayIcon(uint trayiconId, string tooltip)
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TrayIcon"/> class with a stable GUID, icon path, and tooltip text.
+    /// </summary>
+    /// <param name="trayIconGuid">A non-empty GUID unique to this icon, reused across application launches and updates.</param>
+    /// <param name="iconPath">The file path to the icon image to display in the system tray. Supports .ico and .svg files.</param>
+    /// <param name="tooltip">The tooltip text to display when the user hovers over the tray icon. Maximum length: 128 characters.</param>
+    /// <exception cref="ArgumentException"><paramref name="trayIconGuid"/> is empty.</exception>
+    public TrayIcon(Guid trayIconGuid, string iconPath, string tooltip) : this(0, tooltip, trayIconGuid)
     {
+        SetIcon(iconPath);
+    }
+
+    private TrayIcon(uint trayiconId, string tooltip, Guid? trayIconGuid)
+    {
+        if (trayIconGuid == Guid.Empty)
+            throw new ArgumentException("The tray icon GUID must not be empty.", nameof(trayIconGuid));
+
         TrayIconId = trayiconId;
+        TrayIconGuid = trayIconGuid;
         _tooltip = tooltip;
         _window = new Window();
         _window.Content = _root = new Microsoft.UI.Xaml.Controls.Grid();
@@ -100,14 +132,20 @@ public class TrayIcon : IDisposable
     /// <param name="disposing"></param>
     protected void Dispose(bool disposing)
     {
+        if (_disposed)
+            return;
         _disposed = true;
+        _isVisible = false;
+        if (_isRegistered)
+            RemoveFromTray(TrayIconId);
         if (disposing)
         {
             _window.Close();
             _monitor.Dispose();
         }
-        RemoveFromTray(TrayIconId);
         ReleaseOwnedIcon();
+        if (disposing)
+            IsRegistered = false;
     }
 
     private void CheckDisposed()
@@ -119,13 +157,23 @@ public class TrayIcon : IDisposable
     /// <summary>
     /// Gets the unique identifier for the tray icon.
     /// </summary>
+    /// <remarks>For GUID-based icons, this is the numeric callback ID, not the persistent Shell identity.</remarks>
     public uint TrayIconId { get; }
 
+    /// <summary>
+    /// Gets the stable GUID identifying this tray icon, or <see langword="null"/> for a legacy numeric-ID icon.
+    /// </summary>
+    /// <remarks>Reuse this GUID across launches and updates. Simultaneously displayed icons must have distinct GUIDs.</remarks>
+    public Guid? TrayIconGuid { get; }
+
     private bool _isVisible;
+    private bool _isRegistered;
+    private HWND _registeredTaskbar;
 
     /// <summary>
-    /// Gets or sets a value indicating whether this instance is visible in the tray.
+    /// Gets or sets whether the icon should be visible in the tray.
     /// </summary>
+    /// <remarks>Check <see cref="IsRegistered"/> to determine whether registration succeeded.</remarks>
     public bool IsVisible
     {
         get { return _isVisible; }
@@ -133,21 +181,45 @@ public class TrayIcon : IDisposable
         {
             CheckDisposed();
             _isVisible = value;
-            if (_isVisible)
-                AddToTray(TrayIconId);
-            else
-                RemoveFromTray(TrayIconId);
+            if (value && !IsRegistered)
+                IsRegistered = AddToTray(TrayIconId);
+            else if (!value && IsRegistered && RemoveFromTray(TrayIconId))
+                IsRegistered = false;
         }
     }
+
+    /// <summary>
+    /// Gets whether the Shell last confirmed registration of the icon and its callback version.
+    /// </summary>
+    /// <remarks>Registration does not guarantee that the icon is outside the overflow area.</remarks>
+    public bool IsRegistered
+    {
+        get => _isRegistered;
+        private set
+        {
+            if (_isRegistered == value)
+                return;
+            _isRegistered = value;
+            IsRegisteredChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>
+    /// Occurs when <see cref="IsRegistered"/> changes, including when re-registration fails after Explorer restarts.
+    /// </summary>
+    public event Windows.Foundation.TypedEventHandler<TrayIcon, EventArgs>? IsRegisteredChanged;
 
     private unsafe void WindowMessageReceived(object? sender, WindowMessageEventArgs e)
     {
         if (WM_TASKBARCREATED != 0 && e.Message.MessageId == WM_TASKBARCREATED)
         {
-            // explorer.exe was restarted and cleared out any previously registered tray icons.
-            // Re-add ourselves to the tray if we're supposed to be visible.
-            if (_isVisible)
-                AddToTray(TrayIconId);
+            // DPI changes can repeat this message without removing the icon. A GUID lookup
+            // alone cannot establish ownership after the taskbar has been recreated.
+            if (_isVisible && IsRegistered && !_registeredTaskbar.IsNull &&
+                _registeredTaskbar == PInvoke.FindWindow("Shell_TrayWnd", null) && TryGetIconRect(out _))
+                return;
+
+            IsRegistered = _isVisible && AddToTray(TrayIconId);
             return;
         }
         switch (e.MessageType)
@@ -176,18 +248,23 @@ public class TrayIcon : IDisposable
         }
     }
 
-    private void ShowFlyout(FlyoutBase flyout)
+    private bool TryGetIconRect(out Windows.Graphics.RectInt32 location)
     {
-        CheckDisposed();
-        CloseFlyout();
         var icon = new NOTIFYICONIDENTIFIER()
         {
             uID = TrayIconId,
             hWnd = _windowHandle,
             cbSize = (uint)Marshal.SizeOf<NOTIFYICONIDENTIFIER>(),
+            guidItem = TrayIconGuid.GetValueOrDefault(),
         };
-        var hresult = PInvoke.Shell_NotifyIconGetRect(ref icon, out var location);
-        if (hresult == 0)
+        return PInvoke.Shell_NotifyIconGetRect(ref icon, out location) == 0;
+    }
+
+    private void ShowFlyout(FlyoutBase flyout)
+    {
+        CheckDisposed();
+        CloseFlyout();
+        if (TryGetIconRect(out var location))
         {
             if (_currentFlyout != null && _currentFlyout != flyout)
                 _currentFlyout.Hide();
@@ -252,7 +329,7 @@ public class TrayIcon : IDisposable
 
     private void UpdateTooltip()
     {
-        if (!IsVisible)
+        if (!_isRegistered)
             return;
 
         if (Environment.Is64BitProcess)
@@ -269,7 +346,7 @@ public class TrayIcon : IDisposable
 
     private void UpdateIcon()
     {
-        if (!IsVisible || currentIcon.Value == 0)
+        if (!_isRegistered || currentIcon.Value == 0)
             return;
         var hicon = new HICON((nint)currentIcon.Value);
 
@@ -386,7 +463,7 @@ public class TrayIcon : IDisposable
         Svg
     }
 
-    private void AddToTray(uint iconId)
+    private bool AddToTray(uint iconId)
     {
         if (currentIcon.Value == 0) // Fallback to default icon
         {
@@ -412,18 +489,30 @@ public class TrayIcon : IDisposable
             hicon = new HICON(icon);
         }
 
+        var taskbar = PInvoke.FindWindow("Shell_TrayWnd", null);
+        bool added;
+        bool versionSet;
         if (Environment.Is64BitProcess)
         {
             var notifyIconData = CreateIconData64(iconId, hicon, Tooltip, TrayIconCallbackId);
-            PInvoke.Shell_NotifyIcon(NIM_ADD, notifyIconData);
-            PInvoke.Shell_NotifyIcon(NIM_SETVERSION, notifyIconData);
+            added = PInvoke.Shell_NotifyIcon(NIM_ADD, notifyIconData);
+            versionSet = added && PInvoke.Shell_NotifyIcon(NIM_SETVERSION, notifyIconData);
         }
         else
         {
             var notifyIconData = CreateIconData32(iconId, hicon, Tooltip, TrayIconCallbackId);
-            PInvoke.Shell_NotifyIcon(NIM_ADD, notifyIconData);
-            PInvoke.Shell_NotifyIcon(NIM_SETVERSION, notifyIconData);
+            added = PInvoke.Shell_NotifyIcon(NIM_ADD, notifyIconData);
+            versionSet = added && PInvoke.Shell_NotifyIcon(NIM_SETVERSION, notifyIconData);
         }
+        if (!added)
+            System.Diagnostics.Trace.WriteLine("Shell_NotifyIcon failed to add the tray icon.");
+        else if (!versionSet)
+        {
+            System.Diagnostics.Trace.WriteLine("Shell_NotifyIcon failed to set the tray icon callback version.");
+            RemoveFromTray(iconId);
+        }
+        _registeredTaskbar = versionSet ? taskbar : HWND.Null;
+        return versionSet;
     }
 
     private static uint CreateIconData(HICON hicon, string? tooltip, uint callbackId, out __ushort_128 tip)
@@ -459,7 +548,8 @@ public class TrayIcon : IDisposable
             hWnd = new Windows.Win32.Foundation.HWND(_windowHandle),
             cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW64>(),
             uID = iconId,
-            uFlags = flags,
+            uFlags = flags | (TrayIconGuid.HasValue ? NIF_GUID : 0),
+            guidItem = TrayIconGuid.GetValueOrDefault(),
             hIcon = hicon,
             uCallbackMessage = TrayIconCallbackId,
             szTip = tip, 
@@ -477,7 +567,8 @@ public class TrayIcon : IDisposable
             hWnd = new Windows.Win32.Foundation.HWND(_windowHandle),
             cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW32>(),
             uID = iconId,
-            uFlags = flags,
+            uFlags = flags | (TrayIconGuid.HasValue ? NIF_GUID : 0),
+            guidItem = TrayIconGuid.GetValueOrDefault(),
             hIcon = hicon,
             uCallbackMessage = TrayIconCallbackId,
             szTip = tip,
@@ -485,28 +576,14 @@ public class TrayIcon : IDisposable
         };
     }
 
-    private void RemoveFromTray(uint iconId)
+    private bool RemoveFromTray(uint iconId)
     {
-        if (Environment.Is64BitProcess)
-        {
-            var notifyIconData = new NOTIFYICONDATAW64
-            {
-                hWnd = new Windows.Win32.Foundation.HWND(_windowHandle),
-                cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW64>(),
-                uID = iconId,
-            };
-            PInvoke.Shell_NotifyIcon(NIM_DELETE, notifyIconData);
-        }
-        else
-        {
-            var notifyIconData = new NOTIFYICONDATAW32
-            {
-                hWnd = new Windows.Win32.Foundation.HWND(_windowHandle),
-                cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATAW32>(),
-                uID = iconId,
-            };
-            PInvoke.Shell_NotifyIcon(NIM_DELETE, notifyIconData);
-        }
+        bool removed = Environment.Is64BitProcess
+            ? PInvoke.Shell_NotifyIcon(NIM_DELETE, CreateIconData64(iconId, HICON.Null))
+            : PInvoke.Shell_NotifyIcon(NIM_DELETE, CreateIconData32(iconId, HICON.Null));
+        if (!removed)
+            System.Diagnostics.Trace.WriteLine("Shell_NotifyIcon failed to remove the tray icon.");
+        return removed;
     }
 
     private void ProcessTrayIconEvents(Message message)
@@ -528,6 +605,7 @@ public class TrayIcon : IDisposable
                 RightDoubleClick?.Invoke(this, args = new TrayIconEventArgs());
                 break;
             case WindowsMessages.NIN_SELECT:
+            case WindowsMessages.NIN_KEYSELECT:
                 Selected?.Invoke(this, args = new TrayIconEventArgs());
                 break;
             case WindowsMessages.WM_CONTEXTMENU:

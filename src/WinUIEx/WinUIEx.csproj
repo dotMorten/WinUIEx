@@ -25,6 +25,9 @@
     <PackageId>WinUIEx</PackageId>
     <Product>WinUI Extensions</Product>
     <PackageReleaseNotes>
+        - Raise TrayIcon.Selected when a keyboard user activates a tray icon with Enter or Space.
+        - Add TrayIcon.IsRegistered and IsRegisteredChanged to report Shell registration changes.
+        - Add GUID-based TrayIcon constructors for stable icon identity across launches.
         - Preserve the tray icon tooltip when updating the icon with `TrayIcon.SetIcon` or changing a window's taskbar icon (Issue #279).
     </PackageReleaseNotes>
   </PropertyGroup>

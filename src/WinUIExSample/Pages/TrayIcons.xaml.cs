@@ -35,7 +35,9 @@ namespace WinUIExSample.Pages
 
         private void CreateTray_Click(object sender, RoutedEventArgs e)
         {
-            TrayIcon icon = new TrayIcon((uint)MainWindow.TrayIcons.Count,
+            // Reserve the last eight hex digits of the sample GUID for the icon slot.
+            var iconGuid = new Guid($"6bfbadf9-1da6-42fd-ab3e-20ec{MainWindow.TrayIcons.Count:X8}");
+            TrayIcon icon = new TrayIcon(iconGuid,
                 iconPath: GetSelectedIconPath(),
                 tooltip: tooltip.Text);
             icon.IsVisible = true;

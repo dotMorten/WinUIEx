@@ -25,6 +25,7 @@
     <PackageId>WinUIEx</PackageId>
     <Product>WinUI Extensions</Product>
     <PackageReleaseNotes>
+        - Bundle agent skills in NuGet Package.
         - Raise TrayIcon.Selected when a keyboard user activates a tray icon with Enter or Space.
         - Add TrayIcon.IsRegistered and IsRegisteredChanged to report Shell registration changes.
         - Add GUID-based TrayIcon constructors for stable icon identity across launches.
@@ -39,6 +40,7 @@
     </PackageReference>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="$(WinUIVersion)" />
     <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Update="skills\*\SKILL.md" Pack="true" PackagePath="%(Identity)" />
   </ItemGroup>
 
   <!-- Analyzer stuff -->

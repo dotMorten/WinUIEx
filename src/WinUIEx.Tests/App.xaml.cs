@@ -34,8 +34,6 @@ namespace WinUIUnitTests
         /// </summary>
         public App()
         {
-            File.AppendAllText(Path.Combine(Path.GetTempPath(), "WinUIEx-MTP-check.log"), $"Start {Environment.ProcessPath} {System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported}\n");
-            UnhandledException += (_, e) => File.AppendAllText(Path.Combine(Path.GetTempPath(), "WinUIEx-MTP-check.log"), e.Exception.ToString());
             var currentInstance = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent();
             var activationArgs = currentInstance.GetActivatedEventArgs();
             if (TryCompleteOAuthAuthorization(activationArgs))
@@ -142,14 +140,7 @@ namespace WinUIUnitTests
             UITestMethodAttribute.DispatcherQueue = m_window.DispatcherQueue;
             try
             {
-                File.AppendAllText(Path.Combine(Path.GetTempPath(), "WinUIEx-MTP-check.log"), "Running\n");
                 Environment.ExitCode = await MicrosoftTestingPlatformApplication.RunAsync(Environment.GetCommandLineArgs()[1..]);
-                File.AppendAllText(Path.Combine(Path.GetTempPath(), "WinUIEx-MTP-check.log"), $"Finished {Environment.ExitCode}\n");
-            }
-            catch (Exception ex)
-            {
-                File.AppendAllText(Path.Combine(Path.GetTempPath(), "WinUIEx-MTP-check.log"), ex.ToString());
-                throw;
             }
             finally
             {

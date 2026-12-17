@@ -89,7 +89,7 @@ namespace WinUIUnitTests
             MethodInfo method = helperType.GetMethod("CreateIconFromSvg", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
             object handle = method.Invoke(null, new object[] { path, width, height })!;
             Type handleType = Type.GetType("Windows.Win32.UI.WindowsAndMessaging.HICON, WinUIEx", throwOnError: true)!;
-            return (nint)handleType.GetField("Value")!.GetValue(handle)!;
+            return (nint)handleType.GetField("Value", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(handle)!;
         }
 
         private static uint[] RenderIconPixels(nint hIcon, int width, int height)

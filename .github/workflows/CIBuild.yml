@@ -25,14 +25,21 @@ jobs:
       run: |
         msbuild /restore /t:Build,Pack src/WinUIEx/WinUIEx.csproj /p:Configuration=Release
         
-    - name: Test WinUIEx (Release)
+    - name: Publish WinUIEx tests (Release, Native AOT)
       run: |
-        msbuild /restore /t:Build,InvokeTestingPlatform src\WinUIEx.Tests\WinUIEx.Tests.csproj /p:Platform=x64 /p:Configuration=Release '/p:TestingPlatformCommandLineArguments=--timeout 2m'
+        $env:Path += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+        dotnet publish src\WinUIEx.Tests -c Release -p:Platform=x64 -p:NativeAotTests=true
 
-    - name: Test WinUIEx (Release, Native AOT)
+    - name: Run WinUIEx tests (Release, Native AOT)
       run: |
-        msbuild /restore /t:Publish,InvokeTestingPlatform src\WinUIEx.Tests\WinUIEx.Tests.csproj /p:Platform=x64 /p:Configuration=Release /p:NativeAotTests=true '/p:TestingPlatformCommandLineArguments=--timeout 2m'
-      
+        dotnet run --project src\WinUIEx.Tests -c Release -p:Platform=x64 -p:NativeAotTests=true --no-build --no-launch-profile -- --timeout 2m --output Detailed --report-trx --report-trx-filename tests.trx --results-directory "$PWD\artifacts\TestResults"
+
+    # Packaged activation can swallow the test host's console output.
+    - name: Show test results
+      if: always() && hashFiles('artifacts/TestResults/tests.trx') != ''
+      run: |
+        ([xml](Get-Content artifacts\TestResults\tests.trx -Raw)).TestRun.Results.UnitTestResult | Format-Table outcome, testName, @{n='Error'; e={$_.Output.ErrorInfo.Message}} -Wrap
+
     - name: Test WinUIEx Analyzer
       run: |
         msbuild /restore /t:Build src\WinUIEx.Analyzers\WinUIEx.Analyzers.Test\WinUIEx.Analyzers.Test.csproj /p:Configuration=Release

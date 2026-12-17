@@ -26,13 +26,20 @@
   </ItemGroup>
 
   <Target Name="StageNativeTestApp" AfterTargets="Publish" Condition="'$(NativeAotTests)' == 'true'">
-    <!-- MTP needs the generated package manifest beside the native executable, not the JIT apphost. -->
-    <Copy SourceFiles="$(TargetDir)AppxManifest.xml" DestinationFolder="$(PublishDir)" />
+    <!-- MTP needs the manifest for activation; the WinUI adapter checks for the test DLL during discovery. -->
+    <Copy SourceFiles="$(TargetDir)AppxManifest.xml;$(TargetPath)" DestinationFolder="$(PublishDir)" />
+  </Target>
+
+  <Target Name="SelectNativeTestApp" BeforeTargets="ComputeRunArguments;InvokeTestingPlatform" Condition="'$(NativeAotTests)' == 'true'">
+    <PropertyGroup>
+      <TestingPlatformPackagedAppTargetPath>$(PublishDir)$(AssemblyName).exe</TestingPlatformPackagedAppTargetPath>
+    </PropertyGroup>
   </Target>
 
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
     <EnableMSTestRunner>true</EnableMSTestRunner>
+    <EnableMicrosoftTestingExtensionsTrxReport>true</EnableMicrosoftTestingExtensionsTrxReport>
     <GenerateProgramFile>false</GenerateProgramFile>
     <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
     <GenerateTestingPlatformApplicationHelper>true</GenerateTestingPlatformApplicationHelper>

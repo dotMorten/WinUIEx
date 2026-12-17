@@ -14,16 +14,17 @@ msbuild /restore /t:Build,Pack src\WinUIEx\WinUIEx.csproj /p:Configuration=Relea
 
 `src\WinUIEx.Tests` is a packaged WinUI app. Run it through Microsoft.Testing.Platform's packaged app controller.
 
-Build and run the full UI test suite:
+Publish and run the full UI test suite as CI does (x64 Release, Native AOT):
 
 ```powershell
-msbuild /restore /t:Build,InvokeTestingPlatform src\WinUIEx.Tests\WinUIEx.Tests.csproj /p:Platform=x64 /p:Configuration=Release '/p:TestingPlatformCommandLineArguments=--timeout 2m'
+dotnet publish src\WinUIEx.Tests -c Release -p:Platform=x64 -p:NativeAotTests=true
+dotnet run --project src\WinUIEx.Tests -c Release -p:Platform=x64 -p:NativeAotTests=true --no-build --no-launch-profile -- --timeout 2m
 ```
 
-Run a single UI test after building:
+Run a single UI test after publishing:
 
 ```powershell
-msbuild /t:InvokeTestingPlatform src\WinUIEx.Tests\WinUIEx.Tests.csproj /p:Platform=x64 /p:Configuration=Release '/p:TestingPlatformCommandLineArguments=--filter FullyQualifiedName~WinUIUnitTests.WindowManagerTests.SetWidth'
+dotnet run --project src\WinUIEx.Tests -c Release -p:Platform=x64 -p:NativeAotTests=true --no-build --no-launch-profile -- --filter FullyQualifiedName~WinUIUnitTests.WindowManagerTests.SetWidth
 ```
 
 ### Analyzer tests

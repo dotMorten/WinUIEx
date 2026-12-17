@@ -19,6 +19,7 @@
 
   <PropertyGroup Condition="'$(NativeAotTests)' == 'true'">
     <PublishAot>true</PublishAot>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(NativeAotTests)' == 'true'">
